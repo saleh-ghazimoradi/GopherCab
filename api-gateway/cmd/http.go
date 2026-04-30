@@ -1,12 +1,12 @@
 package cmd
 
 import (
-	"errors"
 	"fmt"
 	"github.com/saleh-ghazimoradi/GopherCab/api-gateway/config"
+	"github.com/saleh-ghazimoradi/GopherCab/api-gateway/internal/gateway/handler"
+	"github.com/saleh-ghazimoradi/GopherCab/api-gateway/internal/gateway/route"
 	"github.com/saleh-ghazimoradi/GopherCab/api-gateway/internal/server"
 	"log/slog"
-	"net/http"
 	"os"
 
 	"github.com/spf13/cobra"
@@ -37,11 +37,20 @@ var httpCmd = &cobra.Command{
 			return
 		}
 
+		/*----------Handlers----------*/
+		healthCheckHandler := handler.NewHealthCheckHandler(cfg)
+
+		/*----------Routes----------*/
+		healthCheckRoute := route.NewHealthCheckRoute(healthCheckHandler)
+		registerRoute := route.NewRegisterRoute(
+			route.WithHealthCheckRoute(healthCheckRoute),
+		)
+
 		/*----------HTTP Server----------*/
 		httpServer := server.NewHTTPServer(
 			server.WithHost(cfg.Server.Host),
 			server.WithPort(cfg.Server.Port),
-			server.WithHandler(nil),
+			server.WithHandler(registerRoute.Register()),
 			server.WithWriteTimeout(cfg.Server.WriteTimeout),
 			server.WithReadTimeout(cfg.Server.ReadTimeout),
 			server.WithIdleTimeout(cfg.Server.IdleTimeout),
@@ -50,9 +59,9 @@ var httpCmd = &cobra.Command{
 		)
 
 		logger.Info("starting server", "addr", cfg.Server.Host+":"+cfg.Server.Port, "env", cfg.Application.Environment)
-		if err := httpServer.Connect(); err != nil && errors.Is(err, http.ErrServerClosed) {
-			logger.Error("failed to start http server", "error", err)
-			return
+		if err := httpServer.Connect(); err != nil {
+			logger.Error("server error", "error", err)
+			os.Exit(1)
 		}
 	},
 }
