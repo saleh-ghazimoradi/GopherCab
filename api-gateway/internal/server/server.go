@@ -100,21 +100,21 @@ func (h *HTTPServer) Connect() error {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
 
-		err := server.Shutdown(ctx)
-		if err != nil {
+		if err := server.Shutdown(ctx); err != nil {
+			h.logger.Error("shutdown error", "error", err)
 			shutdownError <- err
+		} else {
+			h.logger.Info("completing background tasks", "addr", server.Addr)
+			shutdownError <- nil
 		}
-
-		h.logger.Info("completing background tasks", "addr", server.Addr)
-		shutdownError <- nil
 	}()
 
 	if err := server.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
-		return err
+		return fmt.Errorf("listen error: %w", err)
 	}
 
 	if err := <-shutdownError; err != nil {
-		return err
+		return fmt.Errorf("shutdown failed: %w", err)
 	}
 
 	h.logger.Info("Stopped server", "addr", server.Addr)
