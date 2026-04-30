@@ -3,6 +3,7 @@ package config
 import (
 	"github.com/caarlos0/env/v11"
 	"sync"
+	"time"
 )
 
 var (
@@ -11,7 +12,23 @@ var (
 	once     sync.Once
 )
 
-type Config struct{}
+type Config struct {
+	Application Application
+	Server      Server
+}
+
+type Application struct {
+	Version     string `env:"APP_VERSION"`
+	Environment string `env:"APP_ENVIRONMENT"`
+}
+
+type Server struct {
+	Host         string        `env:"SERVER_HOST"`
+	Port         string        `env:"SERVER_PORT"`
+	WriteTimeout time.Duration `env:"SERVER_WRITE_TIMEOUT"`
+	ReadTimeout  time.Duration `env:"SERVER_READ_TIMEOUT"`
+	IdleTimeout  time.Duration `env:"SERVER_IDLE_TIMEOUT"`
+}
 
 func GetConfigInstance() (*Config, error) {
 	once.Do(func() {
